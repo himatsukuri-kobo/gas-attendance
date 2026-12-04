@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+<head>
+<base target="_top">
+<style>
+  body { font-family: "Hiragino Sans", "Noto Sans JP", sans-serif; font-size: 13px; color: #202124; margin: 0; padding: 4px 2px; }
+  label { display: block; margin: 10px 0 4px; font-weight: 600; }
+  select, input, textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #c4c7c5; border-radius: 4px; font: inherit; }
+  textarea { height: 70px; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  .hint { color: #5f6368; font-size: 12px; margin-top: 3px; }
+  .err { color: #c5221f; margin-top: 10px; white-space: pre-wrap; }
+  .ok { color: #137333; margin-top: 10px; }
+  button { margin-top: 14px; background: #0b57d0; color: #fff; border: 0; border-radius: 4px; padding: 8px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .6; }
+</style>
+</head>
+<body>
+  <label>名前</label>
+  <select id="name"><? names.forEach(function (n) { ?><option><?= n ?></option><? }); ?></select>
+  <div class="row">
+    <div><label>日付</label><input id="date" type="date" value="<?= today ?>"></div>
+    <div><label>打刻の種類</label><select id="type"><? types.forEach(function (t) { ?><option><?= t ?></option><? }); ?></select></div>
+  </div>
+  <div class="row">
+    <div><label>修正前の時刻</label><input id="before" placeholder="例: 11:58"><div class="hint">押し忘れて打刻がないときは空</div></div>
+    <div><label>修正後の時刻</label><input id="after" placeholder="例: 10:58"><div class="hint">間違えた打刻を消すときは空。夜をまたぐときは 25:30 のように</div></div>
+  </div>
+  <label>理由（必須）</label>
+  <textarea id="reason" placeholder="例: 退勤の押し忘れ。本人と 21:05 に上がったことを確認"></textarea>
+  <button id="save" onclick="save()">修正記録に残す</button>
+  <div id="msg"></div>
+<script>
+  function save() {
+    var b = document.getElementById('save');
+    var msg = document.getElementById('msg');
+    var v = function (id) { return document.getElementById(id).value; };
+    b.disabled = true;
+    msg.className = ''; msg.textContent = '記録しています…';
+    google.script.run
+      .withSuccessHandler(function (text) { msg.className = 'ok'; msg.textContent = text; setTimeout(function () { google.script.host.close(); }, 1500); })
+      .withFailureHandler(function (e) { b.disabled = false; msg.className = 'err'; msg.textContent = e.message; })
+      .saveCorrection({ name: v('name'), date: v('date'), type: v('type'), before: v('before'), after: v('after'), reason: v('reason') });
+  }
+</script>
+</body>
+</html>

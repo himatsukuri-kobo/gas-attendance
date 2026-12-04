@@ -1,0 +1,17 @@
+{
+  "name": "gas-attendance",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Google フォームで打刻し、複数店舗の勤怠をスプレッドシートで集計して出勤簿の PDF を作る Google Apps Script のデモ",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/",
+    "sample": "node scripts/generate-sample-data.js",
+    "preview": "node scripts/preview.js",
+    "screenshots": "sh scripts/screenshots.sh",
+    "push": "npx @google/clasp push"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,4 @@
+# clasp の設定（スクリプト ID は人ごとに違うので入れない）
+.clasp.json
+.clasprc.json
+node_modules/
