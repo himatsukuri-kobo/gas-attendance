@@ -20,9 +20,13 @@ function menuTimesheetPdf() {
 }
 
 /** メニュー: 先月の出勤簿を、出勤のあった全員ぶん作る */
-function menuAllTimesheets() {
+function menuAllTimesheets() { allTimesheets_(monthKeyOffset_(-1)); }
+
+/** メニュー: 年月を聞いて、その月の出勤簿を全員ぶん作る */
+function menuAllTimesheetsPickMonth() { var ym = askMonth_(); if (ym) allTimesheets_(ym); }
+
+function allTimesheets_(ym) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var ym = monthKeyOffset_(-1);
   var month = buildMonth(loadInput_(ss), ym, { today: todayKey_() });
   var made = [];
   month.people.forEach(function (pp) {
@@ -56,13 +60,17 @@ function createTimesheetPdf_(ss, t) {
     var table = sh.getRange(top, 1, t.rows.length + 1, cols);
     table.setBorder(true, true, true, true, true, true, '#dadce0', SpreadsheetApp.BorderStyle.SOLID).setFontSize(9);
     sh.getRange(top + 1, 4, t.rows.length, 6).setHorizontalAlignment('right');
+    // 区分・メモ（要確認の理由など）は折り返して、右で切れないようにする
+    sh.getRange(top + 1, cols, t.rows.length, 1).setWrap(true);
     t.rows.forEach(function (r, i) {
       if (r[1] === '土' || r[1] === '日') sh.getRange(top + 1 + i, 1, 1, cols).setBackground('#f8f9fa');
       if (r[9].indexOf('要確認') >= 0) sh.getRange(top + 1 + i, 10).setFontColor('#c5221f');
     });
     var sumRow = top + t.rows.length + 2;
-    var sums = [t.totals.slice(0, 5).map(function (kv) { return kv[0] + ' ' + kv[1]; }), t.totals.slice(5).map(function (kv) { return kv[0] + ' ' + kv[1]; })];
-    sh.getRange(sumRow, 1, 2, 5).setValues(sums).setFontWeight('bold');
+    // 合計は1行に1つの結合セルで並べる（列ごとに分けると、細い列で数字が切れるため）
+    var line = function (kvs) { return kvs.map(function (kv) { return kv[0] + ' ' + kv[1]; }).join('　　'); };
+    sh.getRange(sumRow, 1, 1, cols).merge().setValue(line(t.totals.slice(0, 5))).setFontWeight('bold');
+    sh.getRange(sumRow + 1, 1, 1, cols).merge().setValue(line(t.totals.slice(5))).setFontWeight('bold');
     sh.getRange(sumRow + 3, 7, 1, 4).setValues([['本人の確認', '', '店長の確認', '']]);
     sh.getRange(sumRow + 3, 7, 2, 4).setBorder(true, true, true, true, true, true);
     [70, 34, 90, 90, 50, 50, 50, 50, 50, 200].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });

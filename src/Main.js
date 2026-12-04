@@ -13,11 +13,15 @@ var FORM_TRIGGER_HANDLER = 'onPunchSubmit';
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('勤怠')
+    .addItem('初期設定（コピーしたら最初に1回）', 'initialSetup')
+    .addSeparator()
     .addItem('今月の集計を更新する', 'menuUpdateThisMonth')
     .addItem('先月の集計を更新する', 'menuUpdateLastMonth')
+    .addItem('月を選んで集計を更新する…', 'menuUpdatePickMonth')
     .addSeparator()
     .addItem('出勤簿の PDF を作る（1人）…', 'menuTimesheetPdf')
     .addItem('先月の出勤簿を全員ぶん PDF にする', 'menuAllTimesheets')
+    .addItem('月を選んで出勤簿を全員ぶん PDF にする…', 'menuAllTimesheetsPickMonth')
     .addSeparator()
     .addItem('打刻を修正する…（管理者）', 'menuCorrect')
     .addSeparator()
@@ -26,6 +30,25 @@ function onOpen() {
     .addItem('フォーム送信時の取り込みをオンにする', 'installFormTrigger')
     .addItem('はじめの設定（シートを作る・保護する）', 'setupSheets')
     .addToUi();
+}
+
+/**
+ * 初期設定（テンプレートをコピーした人が最初に1回だけ動かす）
+ * シートをそろえて保護 → 打刻フォームを作る（まだ無いときだけ）→ フォーム送信時の取り込みをオンにする。
+ * トリガーとフォームはスプレッドシートのコピーについてこないので、ここでまとめて作る。
+ */
+function initialSetup() {
+  // Excel（.xlsx）から取り込んだシートは、タイムゾーンが日本以外（米国など）になっていることがある。
+  // そのままだとフォームの打刻の時刻がずれるので、最初に日本時間・日本語にそろえる
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.setSpreadsheetTimeZone('Asia/Tokyo');
+  ss.setSpreadsheetLocale('ja_JP');
+  setupSheets();
+  var id = PropertiesService.getDocumentProperties().getProperty('FORM_ID');
+  var hasForm = false;
+  if (id) { try { FormApp.openById(id); hasForm = true; } catch (e) { hasForm = false; } }
+  if (!hasForm) createPunchForm();
+  installFormTrigger();
 }
 
 // ---------------------------------------------------------------------------
@@ -100,6 +123,17 @@ function monthKeyOffset_(offset) {
 
 function menuUpdateThisMonth() { updateSummary_(monthKeyOffset_(0)); }
 function menuUpdateLastMonth() { updateSummary_(monthKeyOffset_(-1)); }
+function menuUpdatePickMonth() { var ym = askMonth_(); if (ym) updateSummary_(ym); }
+
+/** 年月を聞く（例: 2026-11）。キャンセルや形が違うときは null */
+function askMonth_() {
+  var ui = SpreadsheetApp.getUi();
+  var res = ui.prompt('年月を選ぶ', '年月を「2026-11」の形で入れてください。', ui.ButtonSet.OK_CANCEL);
+  if (res.getSelectedButton() !== ui.Button.OK) return null;
+  var m = String(res.getResponseText()).trim().replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).match(/^(\d{4})[-\/年.](\d{1,2})月?$/);
+  if (!m || +m[2] < 1 || +m[2] > 12) { ui.alert('「2026-11」の形で入れてください。'); return null; }
+  return m[1] + '-' + ('0' + m[2]).slice(-2);
+}
 
 function updateSummary_(ym) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
